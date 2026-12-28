@@ -1,35 +1,35 @@
 [build-system]
-requires = ['hatchling']
-build-backend = 'hatchling.build'
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [project]
-name = 'rydchain'
-version = '0.1.0'
-description = 'Ground states and dynamics of Rydberg atom chains'
-readme = 'README.md'
-license = 'MIT'
+name = "rydchain"
+version = "0.1.0"
+description = "Ground states and dynamics of Rydberg atom chains"
+readme = "README.md"
+license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = ['numpy>=2.0', 'scipy>=1.14']
+dependencies = ["numpy>=2.0", "scipy>=1.14"]
 
 [dependency-groups]
-dev = ['mypy', 'pytest', 'pytest-cov', 'ruff', 'scipy-stubs']
+dev = ["mypy", "pytest", "pytest-cov", "ruff", "scipy-stubs"]
 
 [tool.ruff.lint]
-select = ['E', 'F', 'I', 'B', 'UP', 'NPY', 'D']
+select = ["E", "F", "I", "B", "UP", "NPY", "D"]
 
 [tool.ruff.lint.per-file-ignores]
-'tests/*' = ['D']
+"tests/*" = ["D"]
 
 [tool.ruff.lint.pydocstyle]
-convention = 'numpy'
+convention = "numpy"
 
 [tool.mypy]
 strict = true
-files = ['src', 'tests']
+files = ["src", "tests"]
 
 [tool.pytest.ini_options]
-testpaths = ['tests']
-addopts = ['-ra', '--strict-markers', '--strict-config']
-filterwarnings = ['error']
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+filterwarnings = ["error"]
 
