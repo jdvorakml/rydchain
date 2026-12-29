@@ -91,13 +91,11 @@ class WaveFunction:
             If `i` is out of range.
         """
         if i < 0 or i > self.n_atoms - 1:
-            raise ValueError(f"index i must be 0 <= i < 2**n_atoms, got {i}")
-        prob = 0.0
-        for s in range(self.coefficients.size):
-            # if s_i = 1
-            if (s >> i) & 1:
-                prob += np.abs(self.coefficients[s]) ** 2
-        return prob
+            raise ValueError(f"index i must be 0 <= i < n_atoms, got {i}")
+        # which indices give configurations with s_i = 1
+        excited = np.where(np.bitwise_and(np.arange(self.coefficients.size) >> i, 1))
+        prob = np.sum(np.abs(self.coefficients[excited]) ** 2)
+        return float(prob)
 
     def excitation_probabilities(self) -> NDArray[np.float64]:
         """Return the excitation probabilities of all atoms.
