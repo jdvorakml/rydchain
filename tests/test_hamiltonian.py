@@ -4,6 +4,7 @@ import pytest
 from rydchain.hamiltonian import RydbergChainHamiltonian
 
 tolerance = 1e-12
+tolerance2 = 1e-8
 
 
 def test_wrong_n_atoms() -> None:
@@ -91,3 +92,70 @@ def test_apply_against_dense(
     y2 = H.to_dense() @ x
 
     np.testing.assert_allclose(y1, y2, atol=tolerance)
+
+
+@pytest.mark.parametrize(
+    "n_atoms, Omega, Delta, V",
+    [
+        (1, 3.189, -1.859, 1.423),
+        (2, 3.189, -1.859, 1.423),
+        (3, 3.189, -1.859, 1.423),
+        (4, 3.189, -1.859, 1.423),
+        (5, 3.189, -1.859, 1.423),
+        (1, 11.02, -0.567, -3.655),
+        (2, 11.02, -0.567, -3.655),
+        (3, 11.02, -0.567, -3.655),
+        (4, 11.02, -0.567, -3.655),
+        (5, 11.02, -0.567, -3.655),
+    ],
+)
+def test_ground_state_eigsh_vs_dense(
+    n_atoms: int, Omega: float, Delta: float, V: float
+) -> None:
+
+    H = RydbergChainHamiltonian(n_atoms, Omega, Delta, V)
+
+    energy, wf = H.ground_state(method="eigsh")
+    energy2, wf2 = H.ground_state(method="dense")
+
+    evec = wf.coefficients
+    evec2 = wf2.coefficients
+    evec2 *= np.sign(evec @ evec2)
+
+    np.testing.assert_allclose(energy, energy2, atol=tolerance)
+    np.testing.assert_allclose(evec, evec2, atol=tolerance2)
+
+
+def test_unknown_method_for_ground_state() -> None:
+
+    H = RydbergChainHamiltonian(3, 4.0, 2.0, 1.0)
+    with pytest.raises(ValueError, match="unknown method"):
+        H.ground_state(method="super_fast")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "n_atoms, Omega, Delta",
+    [
+        (1, 3.189, -1.859),
+        (2, 3.189, -1.859),
+        (3, 3.189, -1.859),
+        (4, 3.189, -1.859),
+        (5, 3.189, -1.859),
+        (1, 11.02, -0.567),
+        (2, 11.02, -0.567),
+        (3, 11.02, -0.567),
+        (4, 11.02, -0.567),
+        (5, 11.02, -0.567),
+    ],
+)
+def test_ground_state_for_independent_atoms(
+    n_atoms: int, Omega: float, Delta: float
+) -> None:
+
+    V = 0.0
+    H = RydbergChainHamiltonian(n_atoms, Omega, Delta, V)
+
+    energy, _ = H.ground_state(method="eigsh")
+
+    energy_expected = 0.5 * n_atoms * (-Delta - np.sqrt(Omega**2 + Delta**2))
+    np.testing.assert_allclose(energy, energy_expected, atol=tolerance)

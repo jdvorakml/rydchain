@@ -3,10 +3,13 @@
 The order of the basis states is defined in `rydchain.basis`.
 """
 
+from typing import Literal
+
 import numpy as np
 from numpy.typing import NDArray
 
-from rydchain.state import Coefficients
+from rydchain.solvers import calc_ground_state_with_eigsh
+from rydchain.state import Coefficients, WaveFunction
 
 
 class RydbergChainHamiltonian:
@@ -193,6 +196,57 @@ class RydbergChainHamiltonian:
         H += 0.5 * self._Omega * pH
 
         return H
+
+    def ground_state(
+        self, method: Literal["eigsh", "dense"] = "eigsh", tol: float = 1.0e-12
+    ) -> tuple[float, WaveFunction]:
+        """Calculate the ground state, the eigenstate with the lowest energy.
+
+        Parameters
+        ----------
+        method : {"eigsh", "dense"}, optional
+            ``"eigsh"`` is iterative and needs only `apply`. ``"dense"``
+            diagonalizes the full matrix from `to_dense`. It is meant for checking
+            the other method on small chains.
+        tol : float, optional
+            Relative accuracy of the energy for ``"eigsh"``. Not used by
+            ``"dense"``.
+
+        Returns
+        -------
+        energy : float
+            Ground state energy, in the units of the parameters.
+        state : WaveFunction
+            Normalized ground state. The overall sign is arbitrary. If several
+            states share the lowest energy, it is one of them or a combination.
+
+        Raises
+        ------
+        ValueError
+            If `method` is unknown.
+
+        Examples
+        --------
+        >>> H = RydbergChainHamiltonian(2, Omega=1.0, Delta=1.0, V=10.0)
+        >>> energy, state = H.ground_state()
+        >>> round(energy, 6)
+        -1.408207
+        """
+        match method:
+            case "eigsh":
+                energy, evector = calc_ground_state_with_eigsh(
+                    self.apply,  # type: ignore[arg-type]
+                    self.size,
+                    tol=tol,
+                )
+            case "dense":
+                energies, evectors = np.linalg.eigh(self.to_dense())
+                energy = float(energies[0])
+                evector = evectors[:, 0]
+            case _:
+                raise ValueError(f"unknown method {method}")
+
+        return energy, WaveFunction(evector)
 
 
 def single_atom_operator(
