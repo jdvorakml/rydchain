@@ -237,10 +237,11 @@ def test_propagate_one_atom() -> None:
 
     np.testing.assert_allclose(prob, expected_probability(nsteps * dt), atol=tolerance)
 
+
 def test_propagate_against_dense() -> None:
     H = RydbergChainHamiltonian(5, 1.0, 1.0, 10.0)
     psi_0 = WaveFunction.from_configuration([1, 0, 1, 0, 1])
     dt, nsteps = 0.5, 20
     psi_t = H.propagate(psi_0, dt, nsteps)
     expected = expm(-1j * H.to_dense() * dt * nsteps) @ psi_0.coefficients
-    np.testing.assert_allclose(psi_t.coefficients, expected, atol=tolerance2)    
+    np.testing.assert_allclose(psi_t.coefficients, expected, atol=tolerance2)
