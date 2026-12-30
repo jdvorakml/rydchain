@@ -8,7 +8,10 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
-from rydchain.solvers import calc_ground_state_with_eigsh
+from rydchain.solvers import (
+    calc_ground_state_with_eigsh,
+    calc_ground_state_with_lanczos,
+)
 from rydchain.state import Coefficients, WaveFunction
 
 
@@ -198,19 +201,31 @@ class RydbergChainHamiltonian:
         return H
 
     def ground_state(
-        self, method: Literal["eigsh", "dense"] = "eigsh", tol: float = 1.0e-12
+        self,
+        method: Literal["eigsh", "dense", "lanczos"] = "eigsh",
+        tol: float = 1.0e-10,
+        max_iter: int = 300,
+        reorthogonalize: bool = True,
+        verbose: bool = False,
     ) -> tuple[float, WaveFunction]:
         """Calculate the ground state, the eigenstate with the lowest energy.
 
         Parameters
         ----------
-        method : {"eigsh", "dense"}, optional
-            ``"eigsh"`` is iterative and needs only `apply`. ``"dense"``
-            diagonalizes the full matrix from `to_dense`. It is meant for checking
-            the other method on small chains.
+        method : {"eigsh", "dense", "lanczos"}, optional
+            ``"eigsh"`` (SciPy) and ``"lanczos"`` (own implementation) are iterative
+            and need only `apply`. ``"dense"`` diagonalizes the full matrix from
+            `to_dense`. It is meant for checking the other methods on small chains.
         tol : float, optional
-            Relative accuracy of the energy for ``"eigsh"``. Not used by
-            ``"dense"``.
+            Relative accuracy of the energy for ``"eigsh"``, largest norm of the
+            residual for ``"lanczos"``. Not used by ``"dense"``.
+        max_iter : int, optional
+            Largest number of iterations. Only used by ``"lanczos"``.
+        reorthogonalize : bool, optional
+            Keep the basis vectors orthogonal despite rounding errors. Only used by
+            ``"lanczos"``.
+        verbose : bool, optional
+            Print the residual on convergence. Only used by ``"lanczos"``.
 
         Returns
         -------
@@ -224,6 +239,18 @@ class RydbergChainHamiltonian:
         ------
         ValueError
             If `method` is unknown.
+        scipy.sparse.linalg.ArpackNoConvergence
+            If ``"eigsh"`` does not converge.
+
+        Warns
+        -----
+        RuntimeWarning
+            If ``"lanczos"`` does not converge. The best result so far is returned.
+
+        See Also
+        --------
+        rydchain.solvers.calc_ground_state_with_eigsh
+        rydchain.solvers.calc_ground_state_with_lanczos
 
         Examples
         --------
@@ -243,6 +270,15 @@ class RydbergChainHamiltonian:
                 energies, evectors = np.linalg.eigh(self.to_dense())
                 energy = float(energies[0])
                 evector = evectors[:, 0]
+            case "lanczos":
+                energy, evector = calc_ground_state_with_lanczos(
+                    self.apply,  # type: ignore[arg-type]
+                    self.size,
+                    tol=tol,
+                    max_iter=max_iter,
+                    reorthogonalize=reorthogonalize,
+                    verbose=verbose,
+                )
             case _:
                 raise ValueError(f"unknown method {method}")
 

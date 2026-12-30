@@ -159,3 +159,50 @@ def test_ground_state_for_independent_atoms(
 
     energy_expected = 0.5 * n_atoms * (-Delta - np.sqrt(Omega**2 + Delta**2))
     np.testing.assert_allclose(energy, energy_expected, atol=tolerance)
+
+
+@pytest.mark.parametrize(
+    "n_atoms, Omega, Delta, V",
+    [
+        (1, 3.189, -1.859, 1.423),
+        (2, 3.189, -1.859, 1.423),
+        (3, 3.189, -1.859, 1.423),
+        (4, 3.189, -1.859, 1.423),
+        (5, 3.189, -1.859, 1.423),
+        (1, 11.02, -0.567, -3.655),
+        (2, 11.02, -0.567, -3.655),
+        (3, 11.02, -0.567, -3.655),
+        (4, 11.02, -0.567, -3.655),
+        (5, 11.02, -0.567, -3.655),
+    ],
+)
+def test_ground_state_lanczos_vs_eigsh(
+    n_atoms: int, Omega: float, Delta: float, V: float
+) -> None:
+
+    H = RydbergChainHamiltonian(n_atoms, Omega, Delta, V)
+
+    energy, wf = H.ground_state(method="eigsh")
+    energy2, wf2 = H.ground_state(method="lanczos")
+
+    evec = wf.coefficients
+    evec2 = wf2.coefficients
+    evec2 *= np.sign(evec @ evec2)
+
+    np.testing.assert_allclose(energy, energy2, atol=tolerance)
+    np.testing.assert_allclose(evec, evec2, atol=tolerance2)
+
+
+@pytest.mark.parametrize(
+    "n_atoms, Omega, Delta, V",
+    [
+        (5, 11.02, -0.567, -3.655),
+    ],
+)
+def test_lanczos_not_converged(
+    n_atoms: int, Omega: float, Delta: float, V: float
+) -> None:
+
+    H = RydbergChainHamiltonian(n_atoms, Omega, Delta, V)
+    with pytest.warns(RuntimeWarning, match="not converged"):
+        H.ground_state(method="lanczos", max_iter=1)
