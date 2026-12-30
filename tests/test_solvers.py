@@ -1,11 +1,12 @@
 import numpy as np
 from numpy.typing import NDArray
-from scipy.linalg import eigvalsh_tridiagonal
+from scipy.linalg import eigvalsh_tridiagonal, expm
 
 from rydchain.solvers import (
     calc_ground_state_with_eigsh,
     calc_ground_state_with_lanczos,
     lanczos_step,
+    propagate_lanczos,
 )
 
 tolerance = 1.0e-12
@@ -86,3 +87,22 @@ def test_lanczos_step_on_complex_matrix() -> None:
 
     energies = eigvalsh_tridiagonal(alpha, beta[:-1])
     np.testing.assert_allclose(energies, np.linalg.eigvalsh(A), atol=tolerance)
+
+
+def test_lanczos_propagator_on_random_matrix() -> None:
+
+    n = 10
+    dt = 0.5
+    rng = np.random.default_rng(seed=1)
+    B = rng.random((n, n)) + 1j * rng.random((n, n))
+    A = B + B.conj().T
+    v0 = rng.random(n) + 1j * rng.random(n)
+
+    v_t = expm(-1j * A * dt) @ v0
+
+    def apply(x: NDArray[np.complex128]) -> NDArray[np.complex128]:
+        return A @ x
+
+    v_t_lanczos = propagate_lanczos(apply, n, v0, dt)
+
+    np.testing.assert_allclose(v_t, v_t_lanczos, atol=tolerance2)

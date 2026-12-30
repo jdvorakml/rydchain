@@ -1,10 +1,12 @@
-"""Solvers for the lowest eigenvalue and eigenvector of a real symmetric matrix.
+"""Solvers for the ground state and the time evolution of a Hamiltonian.
 
-The matrix is never needed itself, only a function that multiplies it by a vector.
-The solvers know nothing about atoms and work on plain arrays.
+The ground state solvers need a real symmetric matrix H, the time evolution also
+works for a complex Hermitian one. The matrix is never needed itself, only a
+function that multiplies it by a vector. The solvers know nothing about atoms and
+work on plain arrays.
 
-`lanczos_step` is the building block of the Lanczos solvers. It also works for
-complex vectors.
+`lanczos_step` is the common building block of `calc_ground_state_with_lanczos` and
+`propagate_lanczos`.
 """
 
 import warnings
@@ -17,6 +19,8 @@ from scipy.sparse.linalg import LinearOperator, eigsh
 
 # Function that takes a vector x and returns the product H @ x as a new array.
 type MatVec = Callable[[NDArray[np.float64]], NDArray[np.float64]]
+# The same for complex vectors.
+type CMatVec = Callable[[NDArray[np.complex128]], NDArray[np.complex128]]
 
 
 def calc_ground_state_with_eigsh(
@@ -144,7 +148,7 @@ def calc_ground_state_with_lanczos(
         residual = beta[j] * np.abs(evec[-1, 0])
         if residual < tol:
             if verbose:
-                print(f"iter = {j}: residuum = {residual:.12e}")
+                print(f"iter = {j}: residual = {residual:.12e}")
             return float(eval[0]), evec[:, 0] @ vs[0 : j + 1]
         if j < n - 1:
             vs[j + 1] = w / beta[j]
@@ -216,3 +220,96 @@ def lanczos_step[T: (np.float64, np.complex128)](
     beta[j] = np.linalg.norm(w)
 
     return w
+
+
+def propagate_lanczos(
+    apply: CMatVec,
+    size: int,
+    v0: NDArray[np.complex128],
+    dt: float,
+    tol: float = 1e-10,
+    max_iter: int = 300,
+    reorthogonalize: bool = True,
+    verbose: bool = False,
+) -> NDArray[np.complex128]:
+    """Propagate a state by one time step with the Lanczos method.
+
+    It calculates
+
+        v(dt) = exp(-i * H * dt) @ v0
+
+    for a Hamiltonian H that is constant during the step, with hbar = 1. In the
+    Lanczos basis, H is a small tridiagonal matrix, whose exponential follows from its
+    eigenvalues and eigenvectors. There is no other approximation, so `dt` does not
+    have to be small, but a larger `dt` needs more iterations. All basis vectors are
+    kept, which takes up to ``16 * min(max_iter, size) * size`` bytes.
+
+    Parameters
+    ----------
+    apply : callable
+        Function that returns the product of H and a complex vector of length `size`,
+        as a new array. H must be real symmetric or complex Hermitian, which is not
+        checked.
+    size : int
+        Number of rows of H.
+    v0 : ndarray of complex128
+        Initial state of length `size`. It does not have to be normalized, but must
+        not be zero. Not modified.
+    dt : float
+        Time step. A negative value propagates backwards in time.
+    tol : float, optional
+        The iteration stops when the norm of the residual ``i * dv/dt - H @ v`` at the
+        end of the step, relative to the norm of `v0`, is below this value. This is an
+        estimate of the error, not a strict limit. It must be positive.
+    max_iter : int, optional
+        Largest number of iterations, at least 1. No more than `size` are done.
+    reorthogonalize : bool, optional
+        Make each new basis vector orthogonal to all previous ones, to remove the
+        effect of rounding errors.
+    verbose : bool, optional
+        Print the last iteration, counted from 0, and the residual on convergence.
+
+    Returns
+    -------
+    ndarray of complex128
+        State after the time `dt`. It has the same norm as `v0`, even if the
+        iteration did not converge, so the norm does not show how accurate it is.
+
+    Raises
+    ------
+    ValueError
+        If `v0` has the wrong length.
+
+    Warns
+    -----
+    RuntimeWarning
+        If the iteration does not converge. The best result so far is returned.
+    """
+    if v0.size != size:
+        raise ValueError(f"v0 must be of size {size}, got {v0.size}")
+
+    n = min(max_iter, size)
+    alpha = np.zeros(n, dtype=float)
+    beta = np.zeros(n, dtype=float)
+    vs = np.empty((n, size), dtype=np.complex128)
+    norm = np.linalg.norm(v0)
+    vs[0, :] = v0 / norm
+    for j in range(n):
+        w = lanczos_step(apply, vs, alpha, beta, j, reorthogonalize=reorthogonalize)
+        theta, u = eigh_tridiagonal(alpha[0 : j + 1], beta[0:j])
+        c = u @ (np.exp(-1j * theta * dt) * u[0])
+
+        residual = beta[j] * np.abs(c[-1])
+        if residual < tol:
+            if verbose:
+                print(f"iter = {j}: residual = {residual:.12e}")
+            return norm * (c @ vs[0 : j + 1])
+        if j < n - 1:
+            vs[j + 1] = w / beta[j]
+
+    warnings.warn(
+        f"Lanczos not converged in {n} iterations, residual = {residual:.4e}",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+    return norm * (c @ vs[0 : j + 1])
