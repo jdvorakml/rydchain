@@ -4,9 +4,14 @@ The order of the coefficients is defined in `rydchain.basis`.
 """
 
 import warnings
+from collections.abc import Sequence
+from typing import Self
 
 import numpy as np
+from numpy.linalg import norm
 from numpy.typing import NDArray
+
+from rydchain.basis import configuration_to_index
 
 # Real for ground states, complex for time evolution.
 type Coefficients = NDArray[np.float64 | np.complex128]
@@ -60,6 +65,101 @@ class WaveFunction:
             warnings.warn(
                 f"State is not normalized to 1 (norm = {norm:.12e})", stacklevel=2
             )
+
+    @classmethod
+    def from_configuration(cls, configuration: Sequence[int]) -> Self:
+        """Create the basis state with the given configuration of the atoms.
+
+        Parameters
+        ----------
+        configuration : sequence of int
+            Element ``i`` is 1 if atom ``i`` is in the Rydberg state, otherwise 0.
+
+        Returns
+        -------
+        WaveFunction
+            State with a single nonzero coefficient, equal to 1.
+
+        Raises
+        ------
+        ValueError
+            If `configuration` is empty or contains a value other than 0 or 1.
+
+        Examples
+        --------
+        >>> wf = WaveFunction.from_configuration([1, 0, 1])
+        >>> wf.excitation_probabilities()
+        array([1., 0., 1.])
+        """
+        size = 1 << len(configuration)
+        coefs = np.zeros(size, dtype=np.float64)
+        index = configuration_to_index(configuration)
+        coefs[index] = 1.0
+        return cls(coefs)
+
+    @classmethod
+    def from_configurations(
+        cls,
+        configurations: Sequence[Sequence[int]],
+        weights: None | Sequence[complex] = None,
+    ) -> Self:
+        """Create a normalized superposition of several configurations.
+
+        Parameters
+        ----------
+        configurations : sequence of sequences of int
+            At least one configuration, all of the same length. The format is the
+            same as in `from_configuration`.
+        weights : sequence of complex, optional
+            Coefficient of each configuration, before the normalization. By default
+            all are 1. The weights of repeated configurations are added.
+
+        Returns
+        -------
+        WaveFunction
+            Normalized state with complex coefficients.
+
+        Raises
+        ------
+        ValueError
+            If the configurations are empty, differ in length, or contain a value
+            other than 0 or 1, if the number of weights is wrong, or if all
+            coefficients of the state are zero.
+
+        Examples
+        --------
+        One excitation shared by two atoms, three times more likely on atom 0:
+
+        >>> wf = WaveFunction.from_configurations(
+        ...     [[1, 0], [0, 1]], weights=[3**0.5, 1.0]
+        ... )
+        >>> wf.excitation_probabilities().round(6)
+        array([0.75, 0.25])
+        """
+        if len(configurations) == 0:
+            raise ValueError("configurations must not be empty")
+        if weights is not None:
+            if len(configurations) != len(weights):
+                raise ValueError("configurations and weights must have the same length")
+        n = len(configurations[0])
+        if n == 0:
+            raise ValueError("configuration must not be empty")
+        size = 1 << n
+        coefs = np.zeros(size, dtype=np.complex128)
+        for i, configuration in enumerate(configurations):
+            if len(configuration) != n:
+                raise ValueError("all configurations must have the same length")
+            index = configuration_to_index(configuration)
+            if weights is not None:
+                coefs[index] += weights[i]
+            else:
+                coefs[index] += 1.0
+        total = norm(coefs)
+        if total == 0.0:
+            raise ValueError("the weights must not add up to a zero state")
+        coefs /= total
+
+        return cls(coefs)
 
     @property
     def n_atoms(self) -> int:

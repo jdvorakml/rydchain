@@ -1,7 +1,9 @@
 import numpy as np
 import pytest
+from scipy.linalg import expm
 
 from rydchain.hamiltonian import RydbergChainHamiltonian
+from rydchain.state import WaveFunction
 
 tolerance = 1e-12
 tolerance2 = 1e-8
@@ -206,3 +208,39 @@ def test_lanczos_not_converged(
     H = RydbergChainHamiltonian(n_atoms, Omega, Delta, V)
     with pytest.warns(RuntimeWarning, match="not converged"):
         H.ground_state(method="lanczos", max_iter=1)
+
+
+def test_propagate_one_atom() -> None:
+
+    n_atoms = 1
+    Omega = 1.0
+    Delta = 0.0
+    V = 0.0
+
+    H = RydbergChainHamiltonian(n_atoms, Omega, Delta, V)
+
+    psi_0 = WaveFunction(np.array([1.0, 0.0]))
+    dt = 0.5
+    psi_t = H.propagate_one_step(psi_0, dt)
+    prob = psi_t.excitation_probability(0)
+
+    def expected_probability(t: float) -> float:
+        return np.sin(Omega * t * 0.5) ** 2
+
+    np.testing.assert_allclose(prob, expected_probability(dt), atol=tolerance)
+
+    nsteps = 100
+    dt = 0.5
+    psi_0 = WaveFunction(np.array([1.0, 0.0]))
+    psi_t = H.propagate(psi_0, dt, nsteps)
+    prob = psi_t.excitation_probability(0)
+
+    np.testing.assert_allclose(prob, expected_probability(nsteps * dt), atol=tolerance)
+
+def test_propagate_against_dense() -> None:
+    H = RydbergChainHamiltonian(5, 1.0, 1.0, 10.0)
+    psi_0 = WaveFunction.from_configuration([1, 0, 1, 0, 1])
+    dt, nsteps = 0.5, 20
+    psi_t = H.propagate(psi_0, dt, nsteps)
+    expected = expm(-1j * H.to_dense() * dt * nsteps) @ psi_0.coefficients
+    np.testing.assert_allclose(psi_t.coefficients, expected, atol=tolerance2)    

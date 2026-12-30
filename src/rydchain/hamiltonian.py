@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 from rydchain.solvers import (
     calc_ground_state_with_eigsh,
     calc_ground_state_with_lanczos,
+    propagate_lanczos,
 )
 from rydchain.state import Coefficients, WaveFunction
 
@@ -283,6 +284,146 @@ class RydbergChainHamiltonian:
                 raise ValueError(f"unknown method {method}")
 
         return energy, WaveFunction(evector)
+
+    def propagate_one_step(
+        self,
+        state: WaveFunction,
+        dt: float,
+        tol: float = 1.0e-10,
+        max_iter: int = 300,
+        reorthogonalize: bool = True,
+        verbose: bool = False,
+    ) -> WaveFunction:
+        """Propagate a state by one time step.
+
+        The step is done with the Lanczos method, so `dt` does not have to be small.
+        A larger `dt` needs more iterations and more memory.
+
+        Parameters
+        ----------
+        state : WaveFunction
+            Initial state. Not modified.
+        dt : float
+            Time step, in units of 1 over the units of the parameters. A negative
+            value propagates backwards in time.
+        tol : float, optional
+            Largest residual at the end of the step. An estimate of its error.
+        max_iter : int, optional
+            Largest number of Lanczos iterations in the step.
+        reorthogonalize : bool, optional
+            Keep the Lanczos vectors orthogonal despite rounding errors.
+        verbose : bool, optional
+            Print the residual on convergence.
+
+        Returns
+        -------
+        WaveFunction
+            State after the time `dt`, with complex coefficients.
+
+        Raises
+        ------
+        ValueError
+            If `state` has a different number of atoms.
+
+        Warns
+        -----
+        RuntimeWarning
+            If the Lanczos iteration does not converge. The result is then
+            inaccurate, although its norm is right.
+
+        See Also
+        --------
+        rydchain.solvers.propagate_lanczos
+        """
+        psi_t = propagate_lanczos(
+            self.apply,  # type: ignore[arg-type]
+            self.size,
+            state.coefficients.astype(np.complex128),
+            dt,
+            tol=tol,
+            max_iter=max_iter,
+            reorthogonalize=reorthogonalize,
+            verbose=verbose,
+        )
+        return WaveFunction(psi_t)
+
+    def propagate(
+        self,
+        state: WaveFunction,
+        dt: float,
+        nsteps: int,
+        tol: float = 1.0e-10,
+        max_iter: int = 300,
+        reorthogonalize: bool = True,
+        verbose: bool = False,
+        istep_print: int = 20,
+    ) -> WaveFunction:
+        """Propagate a state by several equal time steps.
+
+        Only the final state is returned. To measure something during the evolution,
+        call `propagate_one_step` in a loop.
+
+        Parameters
+        ----------
+        state : WaveFunction
+            Initial state. Not modified.
+        dt : float
+            Length of one time step, see `propagate_one_step`.
+        nsteps : int
+            Number of time steps.
+        tol : float, optional
+            Largest residual at the end of each step. An estimate of its error.
+        max_iter : int, optional
+            Largest number of Lanczos iterations in each step.
+        reorthogonalize : bool, optional
+            Keep the Lanczos vectors orthogonal despite rounding errors.
+        verbose : bool, optional
+            Print the progress, and the residual of every step.
+        istep_print : int, optional
+            Number of steps between two progress messages. Only used if `verbose` is
+            true.
+
+        Returns
+        -------
+        WaveFunction
+            State after the time ``nsteps * dt``. If `nsteps` is 0, it is `state`
+            itself.
+
+        Raises
+        ------
+        ValueError
+            If `state` has a different number of atoms.
+
+        Warns
+        -----
+        RuntimeWarning
+            If the Lanczos iteration does not converge in one of the steps.
+
+        Examples
+        --------
+        With Omega = 1 and no detuning, one atom is excited after the time pi:
+
+        >>> H = RydbergChainHamiltonian(1, Omega=1.0, Delta=0.0, V=0.0)
+        >>> ground = WaveFunction.from_configuration([0])
+        >>> excited = H.propagate(ground, dt=np.pi / 10, nsteps=10)
+        >>> round(excited.excitation_probability(0), 6)
+        1.0
+        """
+        if verbose:
+            print("Propagation starts:")
+        for i in range(nsteps):
+            state = self.propagate_one_step(
+                state,
+                dt,
+                tol=tol,
+                max_iter=max_iter,
+                reorthogonalize=reorthogonalize,
+                verbose=verbose,
+            )
+            if verbose and (i + 1) % istep_print == 0:
+                print(f"[{i + 1}/{nsteps}] steps done")
+
+        return state
 
 
 def single_atom_operator(
