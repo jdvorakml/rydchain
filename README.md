@@ -8,10 +8,10 @@ Rydberg state repel each other. Such chains were studied in an experiment with u
 atoms ([Bernien et al., Nature 551, 579 (2017)](https://doi.org/10.1038/nature24622)).
 The Hamiltonian, with $\hbar = 1$, is
 
-$$
+```math
 H = \frac{\Omega}{2} \sum_i \sigma^x_i - \Delta \sum_i n_i
-    + \sum_{i<j} \frac{V}{|i-j|^6} \, n_i n_j ,
-$$
+    + \sum_{i \lt j} \frac{V}{|i-j|^6} \, n_i n_j ,
+```
 
 where $n_i$ is 1 if atom $i$ is in the Rydberg state and 0 otherwise. The parameters are
 
