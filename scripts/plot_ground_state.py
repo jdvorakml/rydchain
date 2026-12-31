@@ -56,7 +56,7 @@ def main(figdir: str) -> None:
     x2 = np.arange(1, n_atoms + 1)
 
     n_atoms = 13
-    Delta = 2.0
+    Delta = 3.0
     params3 = [(Delta, V) for V in [0.0, 1.0, 10.0, 200.0, 1000.0]]
     energies3, probabilities3 = collect_data(n_atoms, Omega, params3)
     x3 = np.arange(1, n_atoms + 1)
