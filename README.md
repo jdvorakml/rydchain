@@ -4,7 +4,9 @@ Ground states and dynamics of Rydberg atom chains in Python with NumPy and SciPy
 
 `rydchain` simulates a chain of $N$ equally spaced atoms driven by a laser. Each atom
 is either in its ground state or in a highly excited Rydberg state, and atoms in the
-Rydberg state repel each other. The Hamiltonian, with $\hbar = 1$, is
+Rydberg state repel each other. Such chains were studied in an experiment with up to 51
+atoms ([Bernien et al., Nature 551, 579 (2017)](https://doi.org/10.1038/nature24622)).
+The Hamiltonian, with $\hbar = 1$, is
 
 $$
 H = \frac{\Omega}{2} \sum_i \sigma^x_i - \Delta \sum_i n_i
@@ -67,19 +69,41 @@ The number of atoms $N$ is given above each panel, and $\Omega = 1$ in all of th
 - **Effect of the detuning $\Delta$ (left column):**
   a positive $\Delta$ favors excited atoms, but the interaction $V$ prevents two
   neighbors from being excited together (Rydberg blockade). The result is a pattern
-  with every second atom excited (panel a). The chain has inversion symmetry, which
-  implies a symmetric excitation pattern. The first and last atoms are more likely to
-  be excited because they have only one neighbor. With an even number of atoms, a
-  perfectly alternating pattern cannot have both ends excited. It must contain a defect,
-  two neighboring atoms in the ground state. The defect can be at different positions,
-  which washes out the pattern in the middle and leads to a U shape (panel b).
+  with every second atom excited (panel a). At resonance ($\Delta = 0$), excited atoms
+  are not favored, and the probability is almost constant except near the ends. The
+  atom chain has inversion symmetry, which implies a symmetric excitation pattern. The first
+  and last atoms are more likely to be excited because they have only one neighbor. With
+  an even number of atoms, a perfectly alternating pattern cannot have both ends
+  excited. It must contain a defect, two neighboring atoms in the ground state. The
+  defect can be at different positions, which washes out the pattern in the middle and
+  leads to a U shape (panel b).
 - **Effect of the interaction strength $V$ (right column):** without interaction,
   all atoms are excited equally (panel c). A stronger
   interaction blocks more distant neighbors too, so that every second, third or fourth
   atom is excited (panels e, f, and g).
 
-The figure is created by [plot_ground_state.py](scripts/plot_ground_state.py). It needs
-Matplotlib, which is installed with the development tools.
+The figure is created by [plot_ground_state.py](scripts/plot_ground_state.py).
+
+### Dynamics after a quench
+
+![Excitation probabilities of the atoms in time](examples/figures/quench.png)
+
+The laser is suddenly turned on, in resonance with the atoms ($\Delta = 0$). The plot
+shows how the excitation probability of each atom changes in time, for 13 atoms with
+$\Omega = 1$ and $V = 10$. The two panels differ only in the initial state.
+
+- **All atoms in the ground state (panel a):** all atoms start to be excited at once,
+  but the blockade does not allow it for two neighbors. The oscillations die out quickly
+  and the probabilities stay close to 0.27, or 0.4 for the first and last atom.
+- **Every second atom excited (panel b):** the pattern comes from the blockade. As the
+  excited atoms return to the ground state, their neighbors can get excited. The pattern
+  is inverted at $t \approx 5$ and returns at $t \approx 9$. This repeats and fades
+  slowly. Such oscillations were also observed in the experiment with 51 atoms
+  ([Bernien et al., 2017](https://doi.org/10.1038/nature24622)).
+
+The figure is created by [plot_quench.py](scripts/plot_quench.py).
+
+The packages needed for the plots are installed with the development tools.
 
 ## Development
 
