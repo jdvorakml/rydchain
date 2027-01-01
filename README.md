@@ -1,4 +1,5 @@
 # rydchain
+[![CI](https://github.com/jdvorakml/rydchain/actions/workflows/ci.yml/badge.svg)](https://github.com/jdvorakml/rydchain/actions/workflows/ci.yml)
 
 Ground states and dynamics of Rydberg atom chains in Python with NumPy and SciPy.
 
